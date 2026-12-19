@@ -1,5 +1,4 @@
 const logger = require('../utils/logger.utils');
-const {isProduction} = require('../configs/env.config');
 
 function httpError(statusCode, message) {
     const err = new Error(message);
@@ -33,8 +32,7 @@ function errorHandler(err, req, res, next) {
 
     res.status(status).json({
         success: false,
-        error: safeMessage,
-        stack: isProduction ? null : err.stack
+        error: safeMessage
     });
 }
 

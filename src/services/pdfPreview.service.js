@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const fs = require('fs/promises');
 const { PDFDocument } = require('pdf-lib');
 
@@ -70,7 +71,9 @@ async function renderPage(fileId, page) {
     throw httpError(404, 'Preview could not be rendered.');
   }
 
-  await fs.writeFile(previewPath, image);
+  const tmpPath = `${previewPath}.tmp-${process.pid}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  await fs.writeFile(tmpPath, image);
+  await fs.rename(tmpPath, previewPath);
 
   return previewPath;
 }

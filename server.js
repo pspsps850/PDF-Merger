@@ -1,10 +1,14 @@
-const {PORT} = require('./src/configs/env.config');
-const express = require('express');
+const {PORT, HOST, TMP_TTL_HOURS} = require('./src/configs/env.config');
 const app = require('./src/app');
 const logger = require('./src/utils/logger.utils');
+const {startTempSweeper} = require('./src/utils/file.utils');
+const jobService = require('./src/services/job.service');
 
-const server = app.listen(PORT, ()=>{
-    logger.info(`Server running on port ${PORT}`);
+startTempSweeper(TMP_TTL_HOURS, 15);
+jobService.startJobSweeper(TMP_TTL_HOURS, 30);
+
+const server = app.listen(PORT, HOST, ()=>{
+    logger.info(`Server running on ${HOST}:${PORT}`);
 });
 
 function shutdown(signal){
@@ -25,10 +29,5 @@ function shutdown(signal){
     }, 5000).unref();
 }
 
-process.on('sigint', () => shutdown('SIGINT'));
-process.on('sigterm', () => shutdown('SIGTERM'));
-
-
-// app.listen(PORT, () => {
-//     logger.info(`Server running on port ${PORT}`);
-// });
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

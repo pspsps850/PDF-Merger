@@ -1,7 +1,8 @@
 const fs = require('fs');
 const {PDFDocument} = require('pdf-lib');
 
-const {getUploadPath, getMetaPath, writeJson} = require('../utils/file.utils');
+const path = require('path');
+const {getUploadPath, getMetaPath, writeJson, PREVIEW_DIR} = require('../utils/file.utils');
 const {httpError} = require('../middleware/errorHandler.middleware');
 const {inspectRenderable} = require('../services/pdfPreview.service');
 
@@ -29,6 +30,10 @@ async function uploadFiles(req, res, next) {
     writtenPaths.push(filePath, metaPath);
 
     const bytes = await fs.promises.readFile(file.path);
+
+    if (!bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+        throw httpError(400, `File "${file.originalname}" is not a readable PDF.`);
+    }
 
     let pageCount;
     let flatten = false;
@@ -77,18 +82,43 @@ async function uploadFiles(req, res, next) {
 
 async function removeUpload(req, res, next) {
   try {
-    const uploadPath = getUploadPath(req.params.fileId);
-    const metaPath = getMetaPath(req.params.fileId);
+    const {fileId} = req.params;
+    const uploadPath = getUploadPath(fileId);
+    const metaPath = getMetaPath(fileId);
 
-    const [uploadGone, metaGone] = await Promise.all([
-      fs.promises.unlink(uploadPath).then(() => true).catch((err) => err),
-      fs.promises.unlink(metaPath).then(() => true).catch(() => false),
-    ]);
+    let uploadExisted = false;
+    try {
+      await fs.promises.unlink(uploadPath);
+      uploadExisted = true;
+    } catch (err) {
+      if (err.code !== 'ENOENT') {
+        return next(err);
+      }
+    }
 
-    const removedUpload = uploadGone === true || (uploadGone instanceof Error && uploadGone.code !== 'ENOENT');
-    const existed = removedUpload || metaGone;
+    let metaExisted = false;
+    try {
+      await fs.promises.unlink(metaPath);
+      metaExisted = true;
+    } catch (err) {
+      if (err.code !== 'ENOENT') {
+        // best effort: meta cleanup failure should not mask upload result
+      }
+    }
 
-    if (!existed) {
+    try {
+      const entries = await fs.promises.readdir(PREVIEW_DIR);
+      const prefix = `${fileId}-page-`;
+      await Promise.all(
+        entries
+          .filter((name) => name.startsWith(prefix) && name.endsWith('.png'))
+          .map((name) => fs.promises.unlink(path.join(PREVIEW_DIR, name)).catch(() => {}))
+      );
+    } catch {
+      // preview dir may not exist yet
+    }
+
+    if (!uploadExisted && !metaExisted) {
       throw httpError(404, 'Upload not found.');
     }
 

@@ -1,4 +1,5 @@
 const fsx = require('fs/promises');
+const path = require('path');
 const { PDFDocument } = require('pdf-lib');
 
 const { getUploadPath, pathExists } = require('../utils/file.utils');
@@ -86,6 +87,7 @@ async function mergePdf(payload, outputPath) {
   }
 
   const flatRenderCache = new Map(); // `${fileId}#${page}` -> {buffer, width, height}
+  const embeddedPngCache = new Map(); // cacheKey -> embeddedImage
 
   for (let index = 0; index < payload.pages.length; index += 1) {
     const ref = payload.pages[index];
@@ -128,7 +130,11 @@ async function mergePdf(payload, outputPath) {
       flatRenderCache.set(cacheKey, flat);
     }
 
-    const embeddedImage = await mergedDoc.embedPng(flat.buffer);
+    let embeddedImage = embeddedPngCache.get(cacheKey);
+    if (!embeddedImage) {
+      embeddedImage = await mergedDoc.embedPng(flat.buffer);
+      embeddedPngCache.set(cacheKey, embeddedImage);
+    }
     const page = mergedDoc.addPage([flat.width, flat.height]);
     page.drawImage(embeddedImage, {
       x: 0,
@@ -140,7 +146,10 @@ async function mergePdf(payload, outputPath) {
 
   const mergedBytes = await mergedDoc.save();
 
-  await fsx.writeFile(outputPath, mergedBytes);
+  await fsx.mkdir(path.dirname(outputPath), { recursive: true });
+  const tmpOutputPath = `${outputPath}.tmp`;
+  await fsx.writeFile(tmpOutputPath, mergedBytes);
+  await fsx.rename(tmpOutputPath, outputPath);
 
   return {
     pageCount: mergedDoc.getPageCount(),

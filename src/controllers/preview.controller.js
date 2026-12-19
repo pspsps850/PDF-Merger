@@ -11,6 +11,7 @@ async function getPagePreview(req, res, next) {
 
         const imagePath = await renderPage(req.params.fileId, page);
 
+        res.set('Cache-Control', 'public, max-age=3600, immutable');
         res.type('image/png').sendFile(imagePath);
         
     } catch (err) {

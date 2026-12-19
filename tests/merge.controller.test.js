@@ -44,11 +44,15 @@ describe('POST /api/merge', () => {
     expect(res.body.jobId).toBeDefined();
     expect(res.body.status).toBe('queued');
 
-    await new Promise((resolve) => setTimeout(resolve, 25));
-
-    const job = jobService.getJob(res.body.jobId);
+    let job;
+    const deadline = Date.now() + 2000;
+    while (Date.now() < deadline) {
+      job = jobService.getJob(res.body.jobId);
+      if (job && ['completed', 'failed'].includes(job.status)) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
 
     expect(job).toBeTruthy();
-    expect(['processing', 'completed', 'failed']).toContain(job.status);
+    expect(['completed', 'failed']).toContain(job.status);
   });
 });

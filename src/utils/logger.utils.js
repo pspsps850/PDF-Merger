@@ -4,10 +4,12 @@ function log(level, message, meta){
     
     if (level === 'ERROR') {
         console.error(line ,meta ?? '');
+        return;
     }
 
     if(level === 'WARN'){
         console.warn(line ,meta ?? '');
+        return;
     }
 
     console.log(line);

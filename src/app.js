@@ -4,9 +4,7 @@ const path = require('path');
 
 const routes = require('./routes/index.routes');
 const {errorHandler, notFound} = require('./middleware/errorHandler.middleware');
-const {ensureTmpDirs, startTempSweeper } = require('./utils/file.utils');
-const jobService = require('./services/job.service');
-const {TMP_TTL_HOURS} = require('./configs/env.config');
+const {ensureTmpDirs } = require('./utils/file.utils');
 const logger = require('./utils/logger.utils');
 
 try{
@@ -15,12 +13,11 @@ try{
     logger.error('Failed to ensure temporary directories:', err);
 }
 
-startTempSweeper(TMP_TTL_HOURS, 15);
-jobService.startJobSweeper(TMP_TTL_HOURS, 30);
- 
 const app = express();
 
 app.disable('x-powered-by');
+
+app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'","https://fonts.googleapis.com"], fontSrc: ["'self'","https://fonts.gstatic.com"], imgSrc: ["'self'","data:"], connectSrc: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'self'"] } } }));
 
 app.use(express.json({
     limit: '5mb'

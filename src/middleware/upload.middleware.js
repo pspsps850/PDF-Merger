@@ -23,7 +23,7 @@ function fileFilter(req, file, cb){
     
     const hasPDFExtension = path.extname(file.originalname).toLowerCase() === '.pdf';
 
-    if(isPDFMime || hasPDFExtension){
+    if(isPDFMime && hasPDFExtension){
         return cb(null, true);
     }
 

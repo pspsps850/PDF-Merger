@@ -9,6 +9,30 @@ const {
 
 const logger = require('../utils/logger.utils');
 
+// FIFO semaphore: max 2 concurrent processMerge executions.
+const MAX_CONCURRENT_MERGES = 2;
+let activeMerges = 0;
+const mergeQueue = [];
+
+function acquireMergeSlot() {
+  if (activeMerges < MAX_CONCURRENT_MERGES) {
+    activeMerges += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    mergeQueue.push(() => {
+      activeMerges += 1;
+      resolve();
+    });
+  });
+}
+
+function releaseMergeSlot() {
+  activeMerges -= 1;
+  const next = mergeQueue.shift();
+  if (next) next();
+}
+
 async function createMergeJob(req, res, next) {
   try {
     const jobId = createId('job');
@@ -34,7 +58,14 @@ async function createMergeJob(req, res, next) {
     });
 
     setImmediate(() => {
-      processMerge(job.id, payload).catch((err) => {
+      (async () => {
+        await acquireMergeSlot();
+        try {
+          await processMerge(job.id, payload);
+        } finally {
+          releaseMergeSlot();
+        }
+      })().catch((err) => {
         logger.error('Merge processing failed unexpectedly', err);
       });
     });

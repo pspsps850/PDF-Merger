@@ -185,7 +185,6 @@
   async function clearTrays() {
     if (busy || files.size === 0) return;
 
-    const names = [...files.values()].map((f) => f.originalName).join(', ');
     showBanner(els.uploadStatus, 'busy', 'Clearing the trays…');
 
     let removed = 0;
@@ -202,13 +201,18 @@
     }
 
     const left = files.size;
-    purgeViewState();
+    const remainingIds = new Set(files.keys());
+    sequence = sequence.filter((s) => remainingIds.has(s.fileId));
+    renderTrays();
+    renderStrip();
+    refreshStats();
 
     if (left === 0) {
       showBanner(els.uploadStatus, 'ok', `Trays cleared (${removed} file${removed === 1 ? '' : 's'}).`);
     } else {
+      const failedNames = [...files.values()].map((f) => f.originalName).join(', ');
       showBanner(els.uploadStatus, 'error',
-        `Removed ${removed}, but ${left} wouldn't delete: <b>${escapeHtml(names)}</b>`);
+        `Removed ${removed}, but ${left} wouldn't delete: <b>${escapeHtml(failedNames)}</b>`);
     }
   }
 
@@ -397,7 +401,7 @@
       }
 
       if (job.status === 'failed') {
-        const reason = (job.error || '').replace(/</g, '&lt;');
+        const reason = escapeHtml(job.error || '');
         showBanner(els.jobStatus, 'error',
           `Job <b class="mono">${(job.jobId || '').slice(0, 14)}</b> misprinted: ${reason}`);
         busy = false;
